@@ -35,8 +35,8 @@ const baseLayout = ({ preheader = '', heading, bodyHtml, ctaText, ctaUrl, refere
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td>
-                    <span style="font-size:22px;font-weight:bold;color:#FFFFFF;letter-spacing:1px;">&#9878; ${APP_NAME}</span>
-                    <div style="font-size:11px;color:#B9C7D8;letter-spacing:2px;text-transform:uppercase;margin-top:2px;">Confidential Incident Reporting</div>
+                    ${appUrl ? `<img src="${escapeHtml(appUrl)}/logo.png" width="200" alt="${APP_NAME}" style="display:block;border:0;max-width:200px;height:auto;">` : `<span style="font-size:22px;font-weight:bold;color:#FFFFFF;letter-spacing:1px;">&#9878; ${APP_NAME}</span>`}
+                    <div style="font-size:11px;color:#B9C7D8;letter-spacing:2px;text-transform:uppercase;margin-top:6px;">Confidential Incident Reporting</div>
                   </td>
                   <td align="right" style="font-size:11px;color:#B9C7D8;">Secure Notification</td>
                 </tr>
