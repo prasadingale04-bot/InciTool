@@ -16,11 +16,13 @@ const getTransporter = () => {
   if (transporter) return transporter;
 
   // Gmail SMTP takes priority when configured (no domain needed)
+  // Port 587/STARTTLS — port 465 is blocked by several PaaS providers (e.g. Render)
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
     transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
+      port: 587,
+      secure: false,
+      requireTLS: true,
       auth: {
         user: process.env.GMAIL_USER,
         pass: process.env.GMAIL_APP_PASSWORD,
@@ -32,8 +34,9 @@ const getTransporter = () => {
   if (!process.env.RESEND_API_KEY) return null;
   transporter = nodemailer.createTransport({
     host: 'smtp.resend.com',
-    port: 465,
-    secure: true,
+    port: 587,
+    secure: false,
+    requireTLS: true,
     auth: {
       user: 'resend',
       pass: process.env.RESEND_API_KEY,
