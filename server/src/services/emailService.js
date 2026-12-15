@@ -15,14 +15,22 @@ let transporter = null;
 const getTransporter = () => {
   if (transporter) return transporter;
 
+  // Short timeouts — several PaaS providers block SMTP ports entirely,
+  // so we fail fast and fall back to the Resend HTTPS API.
+  const socketOpts = {
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+  };
+
   // Gmail SMTP takes priority when configured (no domain needed)
-  // Port 587/STARTTLS — port 465 is blocked by several PaaS providers (e.g. Render)
   if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
     transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
       secure: false,
       requireTLS: true,
+      ...socketOpts,
       auth: {
         user: process.env.GMAIL_USER,
         pass: process.env.GMAIL_APP_PASSWORD,
@@ -37,12 +45,34 @@ const getTransporter = () => {
     port: 587,
     secure: false,
     requireTLS: true,
+    ...socketOpts,
     auth: {
       user: 'resend',
       pass: process.env.RESEND_API_KEY,
     },
   });
   return transporter;
+};
+
+// Resend HTTPS API — works on hosts that block outbound SMTP ports (Render etc.)
+const sendViaResendApi = async ({ to, subject, html }) => {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+    },
+    body: JSON.stringify({
+      from: process.env.RESEND_FROM || 'InciTool <onboarding@resend.dev>',
+      to: [to],
+      subject,
+      html,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Resend API ${res.status}: ${body.slice(0, 200)}`);
+  }
 };
 
 const isEmailConfigured = () =>
@@ -105,13 +135,20 @@ const sendEmail = async ({
     }
 
     const transport = getTransporter();
-    await transport.sendMail({
-      from: FROM_ADDRESS(),
-      to,
-      subject,
-      html,
-      text: text || subject,
-    });
+    try {
+      await transport.sendMail({
+        from: FROM_ADDRESS(),
+        to,
+        subject,
+        html,
+        text: text || subject,
+      });
+    } catch (smtpErr) {
+      // SMTP blocked/failing (common on PaaS) → fall back to Resend HTTPS API
+      if (!process.env.RESEND_API_KEY) throw smtpErr;
+      console.warn(`[email] SMTP failed (${smtpErr.message}) — retrying via Resend API`);
+      await sendViaResendApi({ to, subject, html });
+    }
 
     await EmailLog.create({ ...meta, subject, status: 'sent' });
     return { success: true };
